@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tomato Leaf Doctor</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f6f7f4; color: #1f2a1f; }
+  main { max-width: 460px; margin: 0 auto; padding: 28px 18px; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p.sub { margin: 0 0 22px; color: #5b6b5b; }
+  label.drop { display: block; border: 2px dashed #9bb59b; border-radius: 14px; padding: 26px; text-align: center; background: #fff; cursor: pointer; }
+  label.drop img { max-width: 100%; border-radius: 10px; display: none; margin: 0 auto; }
+  input[type=file] { display: none; }
+  button { width: 100%; margin-top: 14px; padding: 14px; border: 0; border-radius: 12px; background: #2f6b3a; color: #fff; font-size: 16px; font-weight: 600; cursor: pointer; }
+  button:disabled { background: #9aa99a; cursor: default; }
+  .card { margin-top: 18px; background: #fff; border-radius: 14px; padding: 18px; display: none; }
+  .big { font-size: 22px; font-weight: 700; }
+  .warn { color: #a45a00; margin-top: 6px; }
+  .row { display: flex; justify-content: space-between; padding: 6px 0; border-top: 1px solid #eef0ec; font-size: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Tomato Leaf Doctor</h1>
+  <p class="sub">Upload a photo of one tomato leaf to check for disease.</p>
+  <label class="drop" id="drop">
+    <span id="hint">Tap to choose a photo</span>
+    <img id="preview" alt="Selected leaf">
+    <input type="file" id="file" accept="image/*">
+  </label>
+  <button id="go" disabled>Check leaf</button>
+  <div class="card" id="result"></div>
+</main>
+<script>
+  const fileIn = document.getElementById('file'), go = document.getElementById('go');
+  const preview = document.getElementById('preview'), hint = document.getElementById('hint');
+  const out = document.getElementById('result');
+  fileIn.onchange = () => {
+    const f = fileIn.files[0]; if (!f) return;
+    preview.src = URL.createObjectURL(f); preview.style.display = 'block'; hint.style.display = 'none';
+    go.disabled = false; out.style.display = 'none';
+  };
+  go.onclick = async () => {
+    const f = fileIn.files[0]; if (!f) return;
+    go.disabled = true; go.textContent = 'Checking...';
+    const fd = new FormData(); fd.append('file', f);
+    try {
+      const r = await fetch('/predict', { method: 'POST', body: fd });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || 'Error');
+      out.innerHTML = `<div class="big">${d.prediction}</div>
+        <div>${(d.confidence * 100).toFixed(1)}% confident</div>
+        ${d.unsure ? '<div class="warn">Low confidence. Try a clearer photo of a single leaf.</div>' : ''}
+        <div style="margin-top:12px">${d.top3.map(t => `<div class="row"><span>${t.label}</span><span>${(t.confidence*100).toFixed(1)}%</span></div>`).join('')}</div>`;
+    } catch (e) {
+      out.innerHTML = `<div class="warn">${e.message}</div>`;
+    }
+    out.style.display = 'block'; go.disabled = false; go.textContent = 'Check leaf';
+  };
+</script>
+</body>
+</html>
